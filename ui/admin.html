@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Corgi</title>
+<link rel="icon" href="/ui/logo.svg">
+<link rel="stylesheet" href="/ui/style.css">
+<script src="/ui/copy.js" defer></script>
+</head>
+<body>
+<h1><img src="/ui/logo.svg" alt="" width="36" height="36">Corgi</h1>
+<form method="post" class="new">
+  <label>Destination <input name="target" type="url" required placeholder="https://example.com/a/long/page" value="{{.Target}}"></label>
+  <label>Ending (optional) <input name="slug" pattern="[A-Za-z0-9\-]{1,50}" title="Letters, digits or hyphens" autocapitalize="none" placeholder="my-talk" value="{{.Slug}}"></label>
+  <label>Expires
+    <select name="days">
+      <option value="0">Never</option>
+      <option value="1">In a day</option>
+      <option value="7">In a week</option>
+      <option value="30">In a month</option>
+      <option value="365">In a year</option>
+    </select>
+  </label>
+  {{with .Error}}<p role="alert">Not created: {{.}}.</p>{{end}}
+  <button>Shorten</button>
+</form>
+<ul>
+  {{range .Links}}
+  <li>
+    <div>
+      <a href="{{$.BaseURL}}/{{.Slug}}">{{$.BaseURL}}/{{.Slug}}</a>
+      <small>{{.Target}}</small>
+      {{if not .Expires.IsZero}}<small>Expires {{.Expires.Format "2 Jan 2006"}}</small>{{end}}
+    </div>
+    <button type="button" data-copy="{{$.BaseURL}}/{{.Slug}}" aria-label="Copy {{.Slug}}">Copy</button>
+    <details>
+      <summary aria-label="Delete {{.Slug}}">Delete</summary>
+      <form method="post" action="/delete/{{.Slug}}"><button>Yes, delete</button></form>
+    </details>
+  </li>
+  {{else}}
+  <li>No links yet. Create the first one above.</li>
+  {{end}}
+</ul>
+</body>
+</html>
