@@ -1,0 +1,9 @@
+name: Idea
+description: Suggest a change
+labels: [enhancement]
+body:
+  - type: textarea
+    attributes:
+      label: What problem would it solve for you?
+      description: Corgi stays small on purpose, so the problem matters more than the feature.
+    validations: {required: true}
