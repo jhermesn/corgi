@@ -163,6 +163,22 @@ func TestPublic_Link_RedirectsWithoutCaching(t *testing.T) {
 	}
 }
 
+func TestIcon_IsPublicAndUsedByTheApp(t *testing.T) {
+	const baseURL = "https://go.example.com"
+	admin := adminHandler(newStore(t), baseURL, noAuth)
+
+	icon := send(publicHandler(newStore(t)), http.MethodGet, "/icon.png", nil, nil)
+	manifest := send(admin, http.MethodGet, "/manifest.json", nil, nil).Body.String()
+	page := send(admin, http.MethodGet, "/", nil, nil).Body.String()
+
+	if icon.Code != http.StatusOK || icon.Header().Get("Content-Type") != "image/png" {
+		t.Errorf("icon: %d %s", icon.Code, icon.Header().Get("Content-Type"))
+	}
+	if !strings.Contains(manifest, baseURL+"/icon.png") || !strings.Contains(page, `rel="apple-touch-icon" href="`+baseURL+`/icon.png"`) {
+		t.Errorf("manifest %s, page %s", manifest, page)
+	}
+}
+
 func TestPublic_CannotChangeLinks(t *testing.T) {
 	s := newStore(t, "docs")
 	form := url.Values{"target": {target}, "slug": {"evil"}}

@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"embed"
+	"encoding/json"
 	"errors"
 	"html/template"
 	"log/slog"
@@ -21,9 +22,13 @@ var ui embed.FS
 
 var adminPage = template.Must(template.ParseFS(ui, "ui/admin.html"))
 
-// publicHandler only opens links: nothing on this port can change them.
+// publicHandler only opens links: nothing on this port can change them. It also
+// serves the icon, because phones fetch it without the login of the admin page.
 func publicHandler(s *store) http.Handler {
 	mux := http.NewServeMux()
+	mux.HandleFunc("GET /icon.png", func(w http.ResponseWriter, r *http.Request) {
+		http.ServeFileFS(w, r, ui, "ui/icon.png")
+	})
 	mux.HandleFunc("GET /{slug}", func(w http.ResponseWriter, r *http.Request) {
 		// Links expire and get deleted, so browsers must not remember them.
 		w.Header().Set("Cache-Control", "no-store")
@@ -53,6 +58,16 @@ func adminHandler(s *store, baseURL string, authenticate func(http.Handler) http
 
 	mux := http.NewServeMux()
 	mux.Handle("GET /ui/", http.FileServerFS(ui))
+	mux.HandleFunc("GET /manifest.json", func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Content-Type", "application/manifest+json")
+		icon := map[string]string{"src": baseURL + "/icon.png", "sizes": "512x512", "type": "image/png"}
+		if err := json.NewEncoder(w).Encode(map[string]any{
+			"name": "Corgi", "start_url": "/", "display": "standalone", "icons": []any{icon},
+			"background_color": "#16130f", "theme_color": "#16130f",
+		}); err != nil {
+			slog.Error("writing the manifest", "error", err)
+		}
+	})
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, _ *http.Request) {
 		render(w, http.StatusOK, adminData{})
 	})
@@ -79,7 +94,7 @@ func adminHandler(s *store, baseURL string, authenticate func(http.Handler) http
 
 	protected := authenticate(http.NewCrossOriginProtection().Handler(http.MaxBytesHandler(mux, maxFormBytes)))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; frame-ancestors 'none'; form-action 'self'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; img-src 'self' "+baseURL+"; frame-ancestors 'none'; form-action 'self'")
 		protected.ServeHTTP(w, r)
 	})
 }
