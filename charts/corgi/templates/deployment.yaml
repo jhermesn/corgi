@@ -1,0 +1,62 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "corgi.name" . }}
+  labels: {{- include "corgi.labels" . | nindent 4 }}
+spec:
+  # The links live in the memory of a single process.
+  replicas: 1
+  strategy: {type: Recreate}
+  selector:
+    matchLabels: {{- include "corgi.selector" . | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "corgi.labels" . | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        fsGroup: 65532
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: corgi
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          env:
+            - name: BASE_URL
+              value: {{ required "Set baseURL to the address of the short links, for example https://go.example.com" .Values.baseURL | quote }}
+            {{- with .Values.auth }}
+            {{- if .enabled }}
+            - name: AUTH_ISSUER
+              value: {{ required "Set auth.issuer and auth.audience from your login proxy, or auth.enabled=false to try Corgi without a login" .issuer | quote }}
+            - name: AUTH_AUDIENCE
+              value: {{ required "Set auth.audience to the audience of the login proxy's token" .audience | quote }}
+            {{- with .jwksURL }}
+            - {name: AUTH_JWKS_URL, value: {{ . | quote }}}
+            {{- end }}
+            {{- with .header }}
+            - {name: AUTH_HEADER, value: {{ . | quote }}}
+            {{- end }}
+            {{- else }}
+            - {name: AUTH, value: "off"}
+            {{- end }}
+            {{- end }}
+          ports:
+            - {name: public, containerPort: 8080}
+            - {name: admin, containerPort: 8081}
+          readinessProbe:
+            tcpSocket: {port: public}
+          livenessProbe:
+            tcpSocket: {port: public}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources: {{- toYaml .Values.resources | nindent 12 }}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (include "corgi.name" .) }}

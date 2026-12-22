@@ -1,5 +1,5 @@
-# Publishes ghcr.io/<owner>/corgi for a version tag, with an SBOM and
-# signed build provenance.
+# For a version tag, publishes the image (with an SBOM and signed build provenance)
+# and then the Helm chart with the same version.
 name: release
 
 on:
@@ -46,3 +46,24 @@ jobs:
           subject-name: ghcr.io/${{ github.repository }}
           subject-digest: ${{ steps.build.outputs.digest }}
           push-to-registry: true
+
+  chart:
+    needs: image
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - run: |
+          version="${GITHUB_REF_NAME#v}"
+          helm package charts/corgi --version "$version" --app-version "$version"
+          echo "$GITHUB_TOKEN" | helm registry login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          helm push "corgi-$version.tgz" "oci://ghcr.io/$GITHUB_REPOSITORY_OWNER/charts"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}

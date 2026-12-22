@@ -1,0 +1,10 @@
+apiVersion: v2
+name: corgi
+description: A URL shortener with short legs, for one owner
+type: application
+# The release workflow sets both versions from the tag.
+version: 0.0.0
+appVersion: 0.0.0
+home: https://github.com/jhermesn/corgi
+sources: [https://github.com/jhermesn/corgi]
+icon: https://raw.githubusercontent.com/jhermesn/corgi/main/ui/logo.svg

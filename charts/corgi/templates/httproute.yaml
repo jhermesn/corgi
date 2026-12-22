@@ -1,0 +1,17 @@
+{{- if .Values.httpRoute.enabled }}
+{{- range $port, $host := include "corgi.hosts" . | fromYaml }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ include "corgi.name" $ }}-{{ $port }}
+  labels: {{- include "corgi.labels" $ | nindent 4 }}
+spec:
+  parentRefs: {{- required "Set httpRoute.parentRefs to your Gateway" $.Values.httpRoute.parentRefs | toYaml | nindent 4 }}
+  hostnames: [{{ $host | quote }}]
+  rules:
+    - backendRefs:
+        - name: {{ include "corgi.name" $ }}
+          port: {{ eq $port "public" | ternary 80 81 }}
+{{- end }}
+{{- end }}

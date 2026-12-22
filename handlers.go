@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"embed"
 	"errors"
 	"html/template"
@@ -88,11 +89,16 @@ func fail(w http.ResponseWriter, err error) {
 	http.Error(w, "The change was not saved. Check the server log.", http.StatusInternalServerError)
 }
 
-// requireToken accepts requests that carry a valid token from the login proxy.
+// requireToken accepts requests that carry a valid token from the login proxy. An
+// empty header looks where Cloudflare Access and most other proxies put it.
 func requireToken(verifier *oidc.IDTokenVerifier, header string) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if _, err := verifier.Verify(r.Context(), strings.TrimPrefix(r.Header.Get(header), "Bearer ")); err != nil {
+			token := r.Header.Get(header)
+			if header == "" {
+				token = cmp.Or(r.Header.Get("Cf-Access-Jwt-Assertion"), r.Header.Get("Authorization"))
+			}
+			if _, err := verifier.Verify(r.Context(), strings.TrimPrefix(token, "Bearer ")); err != nil {
 				slog.Warn("admin request rejected", "error", err)
 				http.Error(w, "Log in to manage links.", http.StatusUnauthorized)
 				return
