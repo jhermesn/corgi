@@ -15,13 +15,14 @@ Everyone can open your links. Only you can create them. There is no database, no
 
 - Custom or random endings, and optional expiry.
 - A public port that only redirects, and an admin port behind the login you already have.
+- The admin page installs as an app on your phone.
 - Links in memory for speed, and in one JSON file that is replaced atomically. Copy it at any moment and you have a backup.
 - A static, non-root image for amd64 and arm64 with signed provenance, and a Helm chart.
 
 ## Try it
 
 ```sh
-docker run --rm -p 8080:8080 -p 8081:8081 -e BASE_URL=http://localhost:8080 -e AUTH=off ghcr.io/jhermesn/corgi:1.1.0
+docker run --rm -p 8080:8080 -p 8081:8081 -e BASE_URL=http://localhost:8080 -e AUTH=off ghcr.io/jhermesn/corgi:1.2.0
 ```
 
 Open <http://localhost:8081> and create a link.
@@ -37,13 +38,13 @@ docker run -d -p 8080:8080 -p 8081:8081 -v corgi:/data \
   -e BASE_URL=https://go.example.com \
   -e AUTH_ISSUER=https://<team>.cloudflareaccess.com \
   -e AUTH_AUDIENCE=<application audience tag> \
-  ghcr.io/jhermesn/corgi:1.1.0
+  ghcr.io/jhermesn/corgi:1.2.0
 ```
 
 ### Kubernetes
 
 ```sh
-helm install corgi oci://ghcr.io/jhermesn/charts/corgi --version 1.1.0 \
+helm install corgi oci://ghcr.io/jhermesn/charts/corgi --version 1.2.0 \
   --set baseURL=https://go.example.com \
   --set auth.issuer=https://<team>.cloudflareaccess.com \
   --set auth.audience=<application audience tag>
@@ -70,7 +71,7 @@ Only the first three are required.
 
 The container runs as UID 65532, which needs write access to `/data`. Run a single replica, because the links live in its memory.
 
-Check an image before running it: `gh attestation verify oci://ghcr.io/jhermesn/corgi:1.1.0 -R jhermesn/corgi`.
+Check an image before running it: `gh attestation verify oci://ghcr.io/jhermesn/corgi:1.2.0 -R jhermesn/corgi`.
 
 ## Contributing
 
