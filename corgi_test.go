@@ -4,6 +4,7 @@ import (
 	"crypto"
 	"crypto/rand"
 	"crypto/rsa"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -228,6 +229,39 @@ func TestAdmin_RequiresValidToken(t *testing.T) {
 				t.Errorf("status = %d, want %d", response.Code, tc.want)
 			}
 		})
+	}
+}
+
+func TestAdmin_DefaultSettings_FindKeysAndHeader(t *testing.T) {
+	key := newKey(t)
+	var provider *httptest.Server
+	provider = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		answers := map[string]any{
+			"/.well-known/openid-configuration": map[string]string{"issuer": provider.URL, "jwks_uri": provider.URL + "/keys"},
+			"/keys":                             jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: key.Public(), Algorithm: "RS256"}}},
+		}
+		if err := json.NewEncoder(w).Encode(answers[r.URL.Path]); err != nil {
+			t.Error(err)
+		}
+	}))
+	defer provider.Close()
+	verifier, err := newVerifier(provider.URL, audience, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	handler := adminHandler(newStore(t), "", requireToken(verifier, ""))
+	token := sign(t, key, provider.URL, audience, time.Now().Add(time.Hour))
+
+	for name, headers := range map[string]map[string]string{
+		"Cloudflare Access": {"Cf-Access-Jwt-Assertion": token},
+		"bearer token":      {"Authorization": "Bearer " + token},
+	} {
+		if response := send(handler, http.MethodGet, "/", nil, headers); response.Code != http.StatusOK {
+			t.Errorf("%s: %d, want 200", name, response.Code)
+		}
+	}
+	if response := send(handler, http.MethodGet, "/", nil, nil); response.Code != http.StatusUnauthorized {
+		t.Errorf("no token: %d, want 401", response.Code)
 	}
 }
 

@@ -56,18 +56,31 @@ func authentication() func(http.Handler) http.Handler {
 		slog.Warn("AUTH=off: anyone who reaches the admin port can manage links")
 		return func(next http.Handler) http.Handler { return next }
 	}
-	keys := oidc.NewRemoteKeySet(context.Background(), requiredEnv("AUTH_JWKS_URL"))
-	verifier := oidc.NewVerifier(requiredEnv("AUTH_ISSUER"), keys, &oidc.Config{
-		ClientID:             requiredEnv("AUTH_AUDIENCE"),
-		SupportedSigningAlgs: []string{oidc.RS256, oidc.ES256},
-	})
-	return requireToken(verifier, cmp.Or(os.Getenv("AUTH_HEADER"), "Authorization"))
+	verifier, err := newVerifier(requiredEnv("AUTH_ISSUER"), requiredEnv("AUTH_AUDIENCE"), os.Getenv("AUTH_JWKS_URL"))
+	if err != nil {
+		exit("finding the signing keys of AUTH_ISSUER (set AUTH_JWKS_URL if it has no OIDC discovery)", err)
+	}
+	return requireToken(verifier, os.Getenv("AUTH_HEADER"))
+}
+
+// newVerifier finds the signing keys through OIDC discovery unless jwksURL is set.
+func newVerifier(issuer, audience, jwksURL string) (*oidc.IDTokenVerifier, error) {
+	ctx := oidc.ClientContext(context.Background(), &http.Client{Timeout: timeout})
+	config := &oidc.Config{ClientID: audience, SupportedSigningAlgs: []string{oidc.RS256, oidc.ES256}}
+	if jwksURL != "" {
+		return oidc.NewVerifier(issuer, oidc.NewRemoteKeySet(ctx, jwksURL), config), nil
+	}
+	provider, err := oidc.NewProvider(ctx, issuer)
+	if err != nil {
+		return nil, err
+	}
+	return provider.VerifierContext(ctx, config), nil
 }
 
 func requiredEnv(name string) string {
 	value := os.Getenv(name)
 	if value == "" {
-		exit("reading configuration", errors.New(name+" is required"))
+		exit("reading the configuration", errors.New(name+" is required, see https://github.com/jhermesn/corgi#settings"))
 	}
 	return value
 }
