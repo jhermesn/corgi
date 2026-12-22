@@ -1,0 +1,40 @@
+# Address of the short links. Required.
+baseURL: "" # https://go.example.com
+# Hostname of the admin page, used by the Ingress or HTTPRoute.
+adminHost: "" # corgi.example.com
+
+# The login proxy in front of the admin page: a signed token from it is required.
+auth:
+  # false lets anyone who reaches the admin page manage links.
+  enabled: true
+  issuer: "" # https://<team>.cloudflareaccess.com
+  audience: ""
+  # Only for proxies without OIDC discovery, or with another token header.
+  jwksURL: ""
+  header: ""
+
+# Publish both hostnames with an Ingress or with Gateway API.
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # Secret with the certificate of both hostnames.
+  tlsSecret: ""
+httpRoute:
+  enabled: false
+  parentRefs: [] # [{name: my-gateway, namespace: gateway}]
+
+persistence:
+  size: 1Gi
+  storageClass: ""
+  # Use a PersistentVolumeClaim you already have.
+  existingClaim: ""
+
+image:
+  repository: ghcr.io/jhermesn/corgi
+  # The chart's appVersion when empty. Also takes a digest: "1.0.0@sha256:...".
+  tag: ""
+
+resources:
+  requests: {cpu: 10m, memory: 16Mi}
+  limits: {memory: 64Mi}

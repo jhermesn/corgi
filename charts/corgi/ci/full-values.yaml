@@ -1,0 +1,18 @@
+# Every optional block on, for the CI render.
+baseURL: https://go.example.com
+adminHost: corgi.example.com
+auth:
+  issuer: https://login.example.com
+  audience: corgi
+  jwksURL: https://login.example.com/keys
+  header: X-Login-Token
+ingress:
+  enabled: true
+  className: nginx
+  annotations: {cert-manager.io/cluster-issuer: letsencrypt}
+  tlsSecret: corgi-tls
+httpRoute:
+  enabled: true
+  parentRefs: [{name: my-gateway, namespace: gateway}]
+persistence:
+  storageClass: fast

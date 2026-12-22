@@ -14,5 +14,5 @@ body:
   - type: input
     attributes:
       label: Version
-      placeholder: ghcr.io/jhermesn/corgi:1.0.0
+      placeholder: "1.1.0, installed with Docker or Helm"
     validations: {required: true}

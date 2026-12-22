@@ -50,3 +50,26 @@ jobs:
           image-ref: corgi:ci
           severity: HIGH,CRITICAL
           exit-code: "1"
+
+  chart:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+        with:
+          version: v4.3.3
+      - run: helm lint --strict charts/corgi -f charts/corgi/ci/full-values.yaml
+      - uses: helm/kind-action@ea822c7bf1874f08e5a491df991c228edffc3376 # v1.15.2
+        with:
+          cluster_name: ci
+      - name: The chart installs under the restricted Pod Security Standard and serves a link
+        run: |
+          docker build -t corgi:ci . && kind load docker-image corgi:ci --name ci
+          kubectl label namespace default pod-security.kubernetes.io/enforce=restricted
+          helm install corgi charts/corgi --wait --timeout 2m --set baseURL=http://localhost:8080 \
+            --set auth.enabled=false --set image.repository=corgi --set image.tag=ci
+          kubectl port-forward svc/corgi 8080:80 8081:81 &
+          curl --retry 10 --retry-connrefused --fail -d slug=ci -d target=https://example.com/ localhost:8081/
+          test "$(curl -s -o /dev/null -w '%{redirect_url}' localhost:8080/ci)" = https://example.com/

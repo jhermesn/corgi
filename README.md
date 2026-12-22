@@ -16,44 +16,61 @@ Everyone can open your links. Only you can create them. There is no database, no
 - Custom or random endings, and optional expiry.
 - A public port that only redirects, and an admin port behind the login you already have.
 - Links in memory for speed, and in one JSON file that is replaced atomically. Copy it at any moment and you have a backup.
-- A static, non-root image for amd64 and arm64, with an SBOM and signed provenance.
+- A static, non-root image for amd64 and arm64 with signed provenance, and a Helm chart.
 
 ## Try it
 
 ```sh
-docker run --rm -p 8080:8080 -p 8081:8081 -e BASE_URL=http://localhost:8080 -e AUTH=off ghcr.io/jhermesn/corgi:1.0.0
+docker run --rm -p 8080:8080 -p 8081:8081 -e BASE_URL=http://localhost:8080 -e AUTH=off ghcr.io/jhermesn/corgi:1.1.0
 ```
 
 Open <http://localhost:8081> and create a link.
 
 ## Run it for real
 
-Publish port 8080 on your short domain, and port 8081 on another hostname behind a proxy that asks for a login and passes on a signed token (JWT). Corgi checks the token's signature, issuer, audience and expiry. With [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/identity/authorization-cookie/validating-json/):
+You need two hostnames: the short domain for port 8080, and another one for the admin page on port 8081, behind a proxy that asks for a login and passes on a signed token (JWT). [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/applications/) works without extra settings.
+
+### Docker
 
 ```sh
 docker run -d -p 8080:8080 -p 8081:8081 -v corgi:/data \
   -e BASE_URL=https://go.example.com \
   -e AUTH_ISSUER=https://<team>.cloudflareaccess.com \
-  -e AUTH_JWKS_URL=https://<team>.cloudflareaccess.com/cdn-cgi/access/certs \
   -e AUTH_AUDIENCE=<application audience tag> \
-  -e AUTH_HEADER=Cf-Access-Jwt-Assertion \
-  ghcr.io/jhermesn/corgi:1.0.0
+  ghcr.io/jhermesn/corgi:1.1.0
 ```
+
+### Kubernetes
+
+```sh
+helm install corgi oci://ghcr.io/jhermesn/charts/corgi --version 1.1.0 \
+  --set baseURL=https://go.example.com \
+  --set auth.issuer=https://<team>.cloudflareaccess.com \
+  --set auth.audience=<application audience tag>
+```
+
+The chart also creates an Ingress or Gateway API routes for both hostnames: set `adminHost` and `ingress.enabled` or `httpRoute.enabled`. All options are in [values.yaml](charts/corgi/values.yaml). To look around first, install with `--set baseURL=http://localhost:8080 --set auth.enabled=false` and follow the notes it prints.
+
+Uninstalling keeps the volume with your links.
+
+## Settings
+
+Only the first three are required.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `BASE_URL` | required | Address of the short links |
-| `AUTH_ISSUER` | required | Issuer (`iss`) of the token |
-| `AUTH_JWKS_URL` | required | Where the proxy publishes its signing keys (RS256 or ES256) |
-| `AUTH_AUDIENCE` | required | Audience (`aud`) of the token |
-| `AUTH_HEADER` | `Authorization` | Header that carries the token, with or without `Bearer` |
+| `BASE_URL` | | Address of the short links |
+| `AUTH_ISSUER` | | Issuer (`iss`) of the login proxy's token |
+| `AUTH_AUDIENCE` | | Audience (`aud`) of that token |
+| `AUTH_JWKS_URL` | found from the issuer | Signing keys, for a proxy without OIDC discovery |
+| `AUTH_HEADER` | `Cf-Access-Jwt-Assertion`, then `Authorization` | Header that carries the token |
 | `AUTH` | | `off` drops the login, for a local test |
 | `PORT`, `ADMIN_PORT` | `8080`, `8081` | Public and admin ports |
 | `DATA_FILE` | `/data/links.json` | Where the links are saved |
 
 The container runs as UID 65532, which needs write access to `/data`. Run a single replica, because the links live in its memory.
 
-Check an image before running it: `gh attestation verify oci://ghcr.io/jhermesn/corgi:1.0.0 -R jhermesn/corgi`.
+Check an image before running it: `gh attestation verify oci://ghcr.io/jhermesn/corgi:1.1.0 -R jhermesn/corgi`.
 
 ## Contributing
 

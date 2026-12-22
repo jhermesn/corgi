@@ -1,0 +1,11 @@
+Short links: {{ .Values.baseURL }}
+{{- if or .Values.ingress.enabled .Values.httpRoute.enabled }}
+Admin page:  https://{{ .Values.adminHost }}
+{{- else }}
+Admin page:  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "corgi.name" . }} 8081:81
+             (or publish both with ingress.enabled or httpRoute.enabled)
+{{- end }}
+{{- if not .Values.auth.enabled }}
+
+WARNING: auth.enabled is false, so anyone who reaches the admin page can manage links.
+{{- end }}
