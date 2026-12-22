@@ -2,8 +2,10 @@ Short links: {{ .Values.baseURL }}
 {{- if or .Values.ingress.enabled .Values.httpRoute.enabled }}
 Admin page:  https://{{ .Values.adminHost }}
 {{- else }}
-Admin page:  kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "corgi.name" . }} 8081:81
-             (or publish both with ingress.enabled or httpRoute.enabled)
+Admin page:  http://localhost:8081, after running
+             kubectl port-forward -n {{ .Release.Namespace }} svc/{{ include "corgi.name" . }} 8080:80 8081:81
+
+To publish both, set adminHost and ingress.enabled or httpRoute.enabled.
 {{- end }}
 {{- if not .Values.auth.enabled }}
 
